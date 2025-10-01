@@ -1,0 +1,223 @@
+---
+title: "STA 137 Project"
+author: "Stephanie Karen, Kathleen Schaffle, Natalie Aceves"
+date: "3/16/2021"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, echo=FALSE, eval=TRUE}
+library(readr)
+chicago <- read.delim("chicago.txt", header=F)
+View(chicago)
+names(chicago) = c("receipts", "date")
+```
+
+
+## Introduction
+In this project, we are using the data set of the daily average receipts per theater for the movie Chicago (from January 3, 2003 to April 18, 2003). We will analyze this data using time series methods because the data is observed over time. In other words, the data set is obtained in a daily basis from January 3, 2003 to April 18, 2003. We are interested in analyzing this dataset to get the statistical model to help forecasting the future number of daily average receipts per theater for this movie, so we could expect how long does a movie lasts in a theater. Also we want to know whether if many people are interested or not in this movie (trend). We also want to know if there is a certain pattern in the observed values, whether there is a seasonality (day in the week) which the movie was crowd.
+
+
+## Materials and Methods
+
+
+
+### (3)
+plots
+box cox transformation
+histogram
+residuals
+
+we do transformations of the data to look for a more precise relationship between the numbers of Boston Armed Robberies and time. We transformed the data using square, logarithm, square root and negative square root, and each set of the data is presented as the following graphs.
+
+```{r, echo=FALSE, eval=TRUE}
+library(astsa)
+chicago = ts(chicago[,1])
+chicago_t = log(chicago)
+chicago_t1 = sqrt(chicago)
+chicago_t2 = chicago^{-1/2}
+chicago_t3 = chicago^{1/2}
+
+par(mfrow=c(3,2))
+ts.plot(chicago)
+title("chicago")
+ts.plot(chicago_t)
+title("logchicago")
+ts.plot(chicago_t1)
+title("sqrtchicago")
+ts.plot(chicago_t2)
+title("chicago^-/2")
+ts.plot(chicago_t3)
+title("chicago^-1/2")
+
+par(mfrow=c(3,2))
+hist(chicago)
+hist(chicago_t)
+hist(chicago_t1)
+hist(chicago_t2)
+hist(chicago_t3)
+
+t = 1:106
+model11 = lm(chicago ~ t)
+model12 = lm(chicago_t ~ t)
+model13 = lm(chicago_t1 ~ t)
+model14 = lm(chicago_t2 ~ t)
+model15 = lm(chicago_t3 ~ t)
+par(mfrow=c(3,2))
+plot(model11$residuals)
+plot(model12$residuals)
+plot(model13$residuals)
+plot(model14$residuals)
+plot(model15$residuals)
+```
+
+The most appropriate Box-Cox Transformation is the model of log model because this transformation seems to make the size of fluctuations around the trend to be the same over time.
+
+The histogram associated with the log model (log chicago) is the most normally distributed among all the five models.
+
+The residuals associated with the log model displays equal variance better than the other four models.
+
+### (4)
+
+
+### (5)
+Plot of trends, seasonal, rough
+Plot the observed and fitted series 
+
+```{r, echo=FALSE, eval=TRUE}
+tchicago = as.numeric(chicago)
+n = length(tchicago)
+lambdas = seq(-2,2,0.1)
+
+s = 7
+deg = 2
+mod = trndseas(tchicago,s,lambdas,deg)
+#str(mod)
+#mod$lamopt
+#mod$season
+ts.plot(tchicago^mod$lamopt, main = "Transformed and Fitted", ylab = "Transformed Receipts")
+lines(mod$fitted, col = "red")
+legend(65, 2.35, legend = c("Transformed", "Fitted"), col = c("black", "red"), lty = 1, cex = 0.8)
+ts.plot(tchicago^mod$lamopt, main = "Estimated Trend", ylab = "Transformed Receipts")
+lines(mod$trend, col = "red")
+legend(65, 2.35, legend = c("Transformed", "Trend"), col = c("black", "red"), lty = 1, cex = 0.8)
+seas = rep(mod$season, length.out = n)
+seastrend = seas + mod$trend
+transframe = tchicago^mod$lamopt
+roughframe = transframe-seastrend
+ts.plot(roughframe, main = "Estimated Rough", ylab = ''); abline(h=0)
+ts.plot(seas, main = "Estimated Seasonal", ylab = '')
+```
+
+### (6)
+Carry out diagnostics for the rough part (stationarity, independence, equal variance, normality, autocorrelations (ACF plot), partial autocorrelations (PACF) etc.)
+
+
+```{r, echo=FALSE, eval=TRUE}
+model21 = lm(chicago_t ~ t)
+summary(model21)
+
+par(mfrow=c(3,2))
+plot(model21$fitted.values)
+plot(model21$residuals)
+acf(model21$residuals)
+pacf(model21$residuals)
+AIC(model21)
+
+model22 = lm(chicago_t ~ t + I(t^2))
+summary(model22)
+
+par(mfrow=c(3,2))
+plot(model22$fitted.values)
+plot(model22$residuals)
+acf(model22$residuals)
+pacf(model22$residuals)
+AIC(model22)
+
+model23 = lm(chicago_t ~ t + I(t^2) + I(t^3))
+summary(model23)
+
+par(mfrow=c(3,2))
+plot(model23$fitted.values)
+plot(model23$residuals)
+acf(model23$residuals)
+pacf(model23$residuals)
+AIC(model23)
+
+model24 = lm(chicago_t ~ t + I(t^2) + I(t^3) + I(t^4))
+summary(model24)
+
+par(mfrow=c(3,2))
+plot(model24$fitted.values)
+plot(model24$residuals)
+acf(model24$residuals)
+pacf(model24$residuals)
+AIC(model24)
+```
+
+Since the adjusted R value is the biggest and the AICC value is the smallest for 4th degree polynomial model, which means this model is the most appropriate. Therefore, choose this model for later analysis.
+
+
+### (7)
+For the stationary (rough) part, obtain an appropriate ARMA(p,q) model using the AICC criterion. Do the necessary diagnostics (ACF plot) using the residuals of the selected AR model. 
+
+```{r, echo=FALSE, eval=TRUE}
+newrough=chicago[1:99]
+model00=sarima(newrough,0,d=0, 0,no.constant=TRUE)
+model01=sarima(newrough,1,d=0, 0,no.constant=TRUE)
+model02=sarima(newrough,2,d=0, 0,no.constant=TRUE)
+model03=sarima(newrough,3,d=0, 0,no.constant=TRUE)
+model04=sarima(newrough,4,d=0, 0,no.constant=TRUE)
+model05=sarima(newrough,5,d=0, 0,no.constant=TRUE)
+```
+Because the AICC value of model 01 (-2.581216) is the smallest, therefore, choose AR(2) model.
+
+### (8)
+Plot the spectral density function of the final model obtained in part (7), and the smoothed periodogram on the same graph.
+
+Refit the final model (ie, use the AR and MA orders of the final model, but not the parameter estimates) using all the data except for the last 7 days, and use this model to forecast the last 7 observations. Plot the observed as well as the predicted values for the last seven days. [It is better to use linear extrapolation for the trend rather than a polynomial one.]
+
+```{r, echo=FALSE, eval=TRUE}
+kmax=12
+specselect=function(y,kmax)
+ii=spec.pgram(y,log="no",plot=FALSE)$spec
+
+  cc=norm(as.matrix(ii),type="F")^2
+  ctr=rep(1,kmax)
+  
+  for(k in 1:kmax) {
+    ss=2*k+1; kk=1/(2*k)
+    ff=spec.pgram(y,spans=ss,log="no",plot=FALSE)
+    fspec=ff$spec
+    ctr[k]=norm(as.matrix(ii-fspec),type="F")^2+kk*cc
+  }
+  
+  kopt=which.min(ctr)
+  result=list(ctr=ctr,kopt=kopt)
+result
+
+```
+
+the criterion function
+
+the value of k at which the criterion function is minimized
+
+
+## Conclusion
+
+
+
+
+
+
+\pagebreak
+
+\subsection*{Appendix: R Script}
+
+```{r, ref.label=knitr::all_labels(),echo=TRUE,eval=FALSE}
+```
